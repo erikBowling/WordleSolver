@@ -1,6 +1,6 @@
 mod wordle;
 
-use crate::wordle::{WordleRow, WordleRule};
+use crate::wordle::{SquareColor, WordleRow, WordleRule, WordleRuleList};
 
 use rand::RngExt;
 use std::collections::HashSet;
@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .filter(|w| w.chars().all(char::is_alphabetic))
         .collect();
 
-    let mut rules: HashSet<WordleRule> = HashSet::new();
+    let mut rule_list: WordleRuleList = WordleRuleList::new();
 
     print_menu();
 
@@ -60,11 +60,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         for (i, sq) in current_row.row.iter().enumerate() {
             let new_rule = WordleRule::new(i, *sq);
-            rules.insert(new_rule);
+            rule_list.add_rule(new_rule);
         }
 
         // Filter all remaining words against every accumulated rule
-        words.retain(|word| rules.iter().all(|rule| filter_words(word, rule)));
+        words.retain(|word| rule_list.rules.iter().all(|rule| filter_words(word, rule)));
 
         print_suggestions(&words);
     }
@@ -91,12 +91,12 @@ fn filter_words(word: &str, rule: &WordleRule) -> bool {
     let target_ch = rule.square.ch;
 
     // 1. Green tile: Letter MUST be at exact position
-    if rule.square.is_correct {
+    if rule.square.color == SquareColor::Green {
         return word_chars.get(rule.pos) == Some(&target_ch);
     }
 
     // 2. Yellow tile: Letter MUST be in word, but NOT at this position
-    if rule.square.is_in_word {
+    if rule.square.color == SquareColor::Yellow {
         let is_at_pos = word_chars.get(rule.pos) == Some(&target_ch);
         let exists_elsewhere = word_chars.contains(&target_ch);
         return !is_at_pos && exists_elsewhere;

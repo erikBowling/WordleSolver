@@ -1,5 +1,12 @@
 use regex::Regex;
-use std::fmt;
+use std::{collections::HashSet, fmt};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SquareColor {
+    Green,
+    Yellow,
+    Grey,
+}
 
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct WordleRule {
@@ -10,8 +17,7 @@ pub struct WordleRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WordleSquare {
     pub ch: char,
-    pub is_correct: bool,
-    pub is_in_word: bool,
+    pub color: SquareColor,
 }
 
 pub struct WordleRow {
@@ -19,33 +25,24 @@ pub struct WordleRow {
 }
 
 impl WordleSquare {
-    fn new(c: char, correct: bool, in_word: bool) -> Self {
-        let ch: char = c;
-        let is_correct: bool = correct;
-        let is_in_word: bool = in_word;
-
-        Self {
-            ch,
-            is_correct,
-            is_in_word,
-        }
+    fn new(ch: char, color: SquareColor) -> Self {
+        Self { ch, color }
     }
 
     fn to_string(&self) -> String {
         let mut output: String = String::new();
 
-        // If is correct
-        if self.is_correct {
+        if self.color == SquareColor::Green {
             output = self.ch.to_string();
             output.push('*');
         }
 
-        if !self.is_correct && self.is_in_word {
+        if self.color == SquareColor::Yellow {
             output = self.ch.to_string();
             output.push('^');
         }
 
-        if !self.is_correct && !self.is_in_word {
+        if self.color == SquareColor::Grey {
             output = self.ch.to_string();
         }
 
@@ -67,7 +64,7 @@ impl WordleRow {
             // Not in the word
             if ch.len() == 1 {
                 let letter = ch.chars().last().unwrap();
-                row.push(WordleSquare::new(letter, false, false));
+                row.push(WordleSquare::new(letter, SquareColor::Grey));
                 continue;
             }
 
@@ -78,12 +75,12 @@ impl WordleRow {
 
             // In correct location
             if *symbol == '*' {
-                row.push(WordleSquare::new(*letter, true, true))
+                row.push(WordleSquare::new(*letter, SquareColor::Green))
             }
 
             // Not in correct location
             if *symbol == '^' {
-                row.push(WordleSquare::new(*letter, false, true))
+                row.push(WordleSquare::new(*letter, SquareColor::Yellow))
             }
         }
         Self { row }
@@ -110,5 +107,39 @@ impl fmt::Display for WordleRow {
 impl WordleRule {
     pub fn new(pos: usize, square: WordleSquare) -> Self {
         Self { pos, square }
+    }
+}
+
+pub struct WordleRuleList {
+    pub rules: HashSet<WordleRule>,
+}
+
+impl WordleRuleList {
+    pub fn new() -> Self {
+        let rules: HashSet<WordleRule> = HashSet::new();
+        Self { rules }
+    }
+
+    pub fn add_rule(&mut self, new_rule: WordleRule) {
+        // If no rule currently exists for character
+        if !self.rules.iter().any(|r| r.square.ch == new_rule.square.ch) {
+            self.rules.insert(new_rule);
+            return;
+        }
+
+        // Existing Green or Yellow Square
+        if let Some(_) = self.rules.iter().find(|r| {
+            let is_same_ch: bool = r.square.ch == new_rule.square.ch;
+            let is_color_correct: bool =
+                r.square.color == SquareColor::Green || r.square.color == SquareColor::Yellow;
+
+            is_same_ch && is_color_correct
+        }) {
+            // Add rule if new rule is green or yellow
+            if new_rule.square.color != SquareColor::Grey {
+                self.rules.insert(new_rule);
+            }
+            // Do not add if grey
+        }
     }
 }
