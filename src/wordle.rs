@@ -1,59 +1,105 @@
 use regex::Regex;
 use std::{collections::HashSet, fmt};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(PartialEq, Eq, Hash, Copy, Clone)]
 pub enum SquareColor {
     Green,
     Yellow,
     Grey,
 }
 
-#[derive(Debug, PartialEq, Eq, Hash)]
-pub struct WordleRule {
-    pub pos: usize,
-    pub square: WordleSquare,
+// ######################################################################
+// # WORDLE
+// ######################################################################
+
+pub struct Wordle {
+    pub rows: Vec<WordleRow>,
+    pub rules: HashSet<WordleRule>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WordleSquare {
-    pub ch: char,
-    pub color: SquareColor,
+impl Wordle {
+    pub fn new() -> Self {
+        let rows: Vec<WordleRow> = Vec::new();
+        let rules: HashSet<WordleRule> = HashSet::new();
+
+        Self { rows, rules }
+    }
+
+    pub fn get_candidate_words(&self, words: &Vec<String>) -> Vec<String> {
+        let candidate_words: Vec<String> = words
+            .iter()
+            .filter(|&word| self.rules.iter().all(|rule| self.word_filter(word, rule)))
+            .cloned()
+            .collect();
+
+        candidate_words
+    }
+
+    fn word_filter(&self, word: &String, rule: &WordleRule) -> bool {
+        let word_chars: Vec<char> = word.chars().collect();
+        let target_ch = rule.square.ch;
+
+        match rule.square.color {
+            // 1. Green tile: Letter MUST be at exact position
+            SquareColor::Green => {
+                return word_chars.get(rule.pos) == Some(&target_ch);
+            }
+            // 2. Yellow tile: Letter MUST be in word, but NOT at this position
+            SquareColor::Yellow => {
+                let is_at_pos = word_chars.get(rule.pos) == Some(&target_ch);
+                let exists_elsewhere = word_chars.contains(&target_ch);
+                return !is_at_pos && exists_elsewhere;
+            }
+            // 3. Gray tile: Letter should not appear (unless present elsewhere as green)
+            SquareColor::Grey => {
+                if word_chars.contains(&target_ch) {
+                    // Check if grey square after green square
+                    let green_positions: Vec<usize> = self
+                        .rules
+                        .iter()
+                        .filter(|r| {
+                            r.square.color == SquareColor::Green && r.square.ch == target_ch
+                        })
+                        .map(|r| r.pos)
+                        .collect();
+
+                    // Default grey square behavior (no green squares with same letter)
+                    if green_positions.len() == 0 {
+                        return false;
+                    };
+
+                    // If found char in word and square isn't already green
+                    // Fall through to true if only found green squares
+                    for (i, c) in word_chars.iter().enumerate() {
+                        if c == &target_ch && !green_positions.contains(&i) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        true
+    }
 }
+
+impl fmt::Display for Wordle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut print_rows: String = String::new();
+        for row in &self.rows {
+            print_rows.push_str(&row.to_string());
+            print_rows.push('\n');
+        }
+        write!(f, "{}", print_rows)
+    }
+}
+
+// ######################################################################
+// # WORDLE ROW
+// ######################################################################
 
 pub struct WordleRow {
     pub row: Vec<WordleSquare>,
-}
-
-impl WordleSquare {
-    fn new(ch: char, color: SquareColor) -> Self {
-        Self { ch, color }
-    }
-
-    fn to_string(&self) -> String {
-        let mut output: String = String::new();
-
-        if self.color == SquareColor::Green {
-            output = self.ch.to_string();
-            output.push('*');
-        }
-
-        if self.color == SquareColor::Yellow {
-            output = self.ch.to_string();
-            output.push('^');
-        }
-
-        if self.color == SquareColor::Grey {
-            output = self.ch.to_string();
-        }
-
-        output
-    }
-}
-
-impl fmt::Display for WordleSquare {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", &self.to_string())
-    }
 }
 
 impl WordleRow {
@@ -91,55 +137,78 @@ impl WordleRow {
 
         reg.is_match(input.as_str())
     }
-}
 
-impl fmt::Display for WordleRow {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    pub fn to_string(&self) -> String {
         let mut row: String = String::new();
         for sq in &self.row {
             row.push_str(&sq.to_string());
             row.push(' ');
         }
-        write!(f, "{}", row)
+
+        row
     }
+}
+
+impl fmt::Display for WordleRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.to_string())
+    }
+}
+
+// ######################################################################
+// # WORDLE SQUARE
+// ######################################################################
+
+#[derive(PartialEq, Eq, Hash, Clone, Copy)]
+pub struct WordleSquare {
+    pub ch: char,
+    pub color: SquareColor,
+}
+
+impl WordleSquare {
+    fn new(ch: char, color: SquareColor) -> Self {
+        Self { ch, color }
+    }
+
+    fn to_string(&self) -> String {
+        let mut output: String = String::new();
+
+        if self.color == SquareColor::Green {
+            output = self.ch.to_string();
+            output.push('*');
+        }
+
+        if self.color == SquareColor::Yellow {
+            output = self.ch.to_string();
+            output.push('^');
+        }
+
+        if self.color == SquareColor::Grey {
+            output = self.ch.to_string();
+        }
+
+        output
+    }
+}
+
+impl fmt::Display for WordleSquare {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", &self.to_string())
+    }
+}
+
+// ######################################################################
+// # WORDLE RULE
+// ######################################################################
+
+#[derive(PartialEq, Eq, Hash, Clone, Copy)]
+pub struct WordleRule {
+    pub pos: usize,
+    pub square: WordleSquare,
 }
 
 impl WordleRule {
     pub fn new(pos: usize, square: WordleSquare) -> Self {
         Self { pos, square }
-    }
-}
-
-pub struct WordleRuleList {
-    pub rules: HashSet<WordleRule>,
-}
-
-impl WordleRuleList {
-    pub fn new() -> Self {
-        let rules: HashSet<WordleRule> = HashSet::new();
-        Self { rules }
-    }
-
-    pub fn add_rule(&mut self, new_rule: WordleRule) {
-        // If no rule currently exists for character
-        if !self.rules.iter().any(|r| r.square.ch == new_rule.square.ch) {
-            self.rules.insert(new_rule);
-            return;
-        }
-
-        // Existing Green or Yellow Square
-        if let Some(_) = self.rules.iter().find(|r| {
-            let is_same_ch: bool = r.square.ch == new_rule.square.ch;
-            let is_color_correct: bool =
-                r.square.color == SquareColor::Green || r.square.color == SquareColor::Yellow;
-
-            is_same_ch && is_color_correct
-        }) {
-            // Add rule if new rule is green or yellow
-            if new_rule.square.color != SquareColor::Grey {
-                self.rules.insert(new_rule);
-            }
-            // Do not add if grey
-        }
     }
 }

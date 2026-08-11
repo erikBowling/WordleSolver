@@ -1,6 +1,6 @@
 mod wordle;
 
-use crate::wordle::{SquareColor, WordleRow, WordleRule, WordleRuleList};
+use crate::wordle::{Wordle, WordleRow, WordleRule};
 
 use rand::RngExt;
 use std::collections::HashSet;
@@ -31,11 +31,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         .filter(|w| w.chars().all(char::is_alphabetic))
         .collect();
 
-    let mut rule_list: WordleRuleList = WordleRuleList::new();
-
     print_menu();
 
-    // Main loop
+    let mut game: Wordle = Wordle::new();
+
+    // ######################################################################
+    // # MAIN LOOP
+    // ######################################################################
+
     loop {
         let input = get_user_input();
         if input == "exit" {
@@ -60,13 +63,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         for (i, sq) in current_row.row.iter().enumerate() {
             let new_rule = WordleRule::new(i, *sq);
-            rule_list.add_rule(new_rule);
+            game.rules.insert(new_rule);
         }
 
         // Filter all remaining words against every accumulated rule
-        words.retain(|word| rule_list.rules.iter().all(|rule| filter_words(word, rule)));
+        let filtered_words: Vec<String> = game.get_candidate_words(&words);
 
-        print_suggestions(&words);
+        print_suggestions(&filtered_words);
     }
 
     Ok(())
@@ -84,30 +87,6 @@ fn get_user_input() -> String {
     let cleaned_input: String = raw_input.trim().to_string();
 
     cleaned_input
-}
-
-fn filter_words(word: &str, rule: &WordleRule) -> bool {
-    let word_chars: Vec<char> = word.chars().collect();
-    let target_ch = rule.square.ch;
-
-    // 1. Green tile: Letter MUST be at exact position
-    if rule.square.color == SquareColor::Green {
-        return word_chars.get(rule.pos) == Some(&target_ch);
-    }
-
-    // 2. Yellow tile: Letter MUST be in word, but NOT at this position
-    if rule.square.color == SquareColor::Yellow {
-        let is_at_pos = word_chars.get(rule.pos) == Some(&target_ch);
-        let exists_elsewhere = word_chars.contains(&target_ch);
-        return !is_at_pos && exists_elsewhere;
-    }
-
-    // 3. Gray tile: Letter should not appear (unless present elsewhere as yellow/green)
-    if word_chars.contains(&target_ch) {
-        return false;
-    }
-
-    true
 }
 
 fn print_cli_usage(exec_name: &str) {
