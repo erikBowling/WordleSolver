@@ -98,6 +98,7 @@ impl fmt::Display for Wordle {
 // # WORDLE ROW
 // ######################################################################
 
+#[derive(Clone)]
 pub struct WordleRow {
     pub row: Vec<WordleSquare>,
 }

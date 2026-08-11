@@ -61,10 +61,16 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         let current_row: WordleRow = WordleRow::new_from_str(input);
 
+        game.rows.push(current_row.clone());
+
         for (i, sq) in current_row.row.iter().enumerate() {
             let new_rule = WordleRule::new(i, *sq);
             game.rules.insert(new_rule);
         }
+
+        println!("\nGAME BOARD");
+        println!("--------------------------------------------------------");
+        println!("{}", game);
 
         // Filter all remaining words against every accumulated rule
         let filtered_words: Vec<String> = game.get_candidate_words(&words);
@@ -141,7 +147,7 @@ fn print_suggestions(words: &Vec<String>) {
         sampled_indices.insert(random_idx);
     }
 
-    println!("\n--------------------------------------------------------");
+    println!("--------------------------------------------------------");
     println!(" Remaining possibilities: {}", words.len());
     print!(" Sample suggestions:     ");
     for (i, &idx) in sampled_indices.iter().enumerate() {
